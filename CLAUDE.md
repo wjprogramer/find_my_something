@@ -7,7 +7,36 @@
 
 ## 現況
 
-規劃階段，只有文件，尚未開始寫程式。執行環境為 macOS 本機（launchd 排程、macOS 系統通知）。
+執行環境為 macOS 本機（launchd 排程、macOS 系統通知）。
+
+- 已完成：三個資料來源 adapter（警政、台鐵、YouBike）、DB schema、爬蟲 worker 與閘門。
+- 未完成：任務管理 UI、Claude 判斷流程、macOS 通知、launchd 安裝腳本。
+
+## 指令
+
+```bash
+npm run dev            # Next.js 開發伺服器
+npm test               # vitest
+npm run typecheck      # next typegen + tsc
+npx eslint .
+npm run crawl          # 爬取（沒有進行中任務會直接結束）
+npm run crawl -- --force   # 忽略各來源最短間隔
+npm run db:generate    # 改 schema 後產生 migration（drizzle/）
+```
+
+`FMS_DATA_DIR` 可指定資料目錄（預設 `./data`），測試或試跑時指到暫存目錄，避免動到正式資料。
+
+## 結構
+
+- `src/app/`：Next.js（App Router）
+- `src/sources/`：每個來源一支 adapter，解析函式是純函式、可單獨測試
+- `src/worker/`：`cli.ts`（launchd 進入點）、`gate.ts`（閘門）、`crawl.ts`
+- `src/shared/`：DB（Drizzle + better-sqlite3）、台灣行政區工具
+- `tests/`：fixture 一律手寫虛構資料，不存真實爬下來的頁面
+
+## Next.js
+
+@AGENTS.md
 
 ## 規則
 
