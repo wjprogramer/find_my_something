@@ -7,9 +7,11 @@ import * as schema from './schema';
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
-export const DATA_DIR = path.resolve(process.env.FMS_DATA_DIR ?? path.join(process.cwd(), 'data'));
+export const DATA_DIR = path.resolve(
+  /* turbopackIgnore: true */ process.env.FMS_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), 'data'),
+);
 export const DB_PATH = path.join(DATA_DIR, 'app.sqlite');
-const MIGRATIONS_DIR = path.join(process.cwd(), 'drizzle');
+const MIGRATIONS_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), 'drizzle');
 
 /** 開啟 DB 並套用 migration。測試用 ':memory:'。 */
 export function openDb(file: string = DB_PATH): Db {

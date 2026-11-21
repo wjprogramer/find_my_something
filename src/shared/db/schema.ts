@@ -28,12 +28,25 @@ export const tasks = sqliteTable(
     sourceIds: text('source_ids', { mode: 'json' }).$type<SourceId[]>().notNull(),
     status: text('status').$type<TaskStatus>().notNull().default('active'),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+    /** 上次 Claude 判斷時間：只判斷這之後才第一次出現的拾得物 */
+    lastJudgedAt: integer('last_judged_at', { mode: 'timestamp_ms' }),
     endedAt: integer('ended_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(now),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now),
   },
   (t) => [index('tasks_status_idx').on(t.status)],
 );
+
+/** 任務附的照片，檔案存在 data/photos/<taskId>/<file> */
+export const taskPhotos = sqliteTable('task_photos', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  taskId: integer('task_id')
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  file: text('file').notNull(),
+  mime: text('mime').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(now),
+});
 
 /** 爬到的拾得物，id = `${sourceId}:${externalId}` */
 export const foundItems = sqliteTable(
