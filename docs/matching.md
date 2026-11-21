@@ -31,7 +31,7 @@
 ```
 
 - `score`：0 ～ 1。
-- `level`：`high` / `medium` / `low`，對應通知門檻。
+- `level`：`high` / `medium` / `low`，用於網頁排序；達門檻的新候選發 macOS 通知。
 - `reasons` / `concerns`：給使用者看的理由，讓分數可被理解、可被質疑。
 
 ## 最終分數
