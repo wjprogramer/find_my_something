@@ -1,4 +1,4 @@
-# 技術架構（草案）
+# 技術架構
 
 ## 執行環境
 
@@ -7,66 +7,71 @@
 ## 總覽
 
 ```
-┌───────────────────────┐        ┌──────────────────────────────┐
-│ Next.js (Web + API)   │        │ Worker（短命腳本，跑完就退出）  │
-│ - 建立／管理任務        │        │ - 閘門：沒有 active 任務就退出  │
-│ - 上傳照片             │        │ - 爬蟲 adapters（每個來源一支） │
-│ - 看候選、確認是不是     │        │ - 每日啟動 Claude CLI 判斷     │
-│ 需要時才開              │        │ - 新高分候選 → macOS 通知      │
-│                       │        │ 由 launchd 定時叫起            │
-└──────────┬────────────┘        └───────────────┬──────────────┘
-           │        共用 TypeScript 型別與 DB 層      │
-           └──────────────► SQLite ◄───────────────┘
-                              data/（gitignore）
+┌─────────────────────────────────────────────────────────┐
+│ Next.js server（127.0.0.1:3939）                          │
+│                                                         │
+│  網頁 + Server Actions          內建排程（instrumentation） │
+│  - 建立／管理任務                 - 每 15 分鐘 tick          │
+│  - 上傳照片                      - 閘門：沒有進行中任務就不做事 │
+│  - 看候選、確認是不是  ──建立任務─▶ - 爬蟲 adapters            │
+│                        立刻 kick  - Claude CLI 判斷 → 通知   │
+└───────────────────────────┬─────────────────────────────┘
+                            ▼
+                 SQLite（data/，gitignore）
 ```
+
+**server 開著才會工作，關掉就全部停止。** 要開機自動啟動，可選擇用 launchd 讓 server 常駐（見下方）。
+CLI（`npm run crawl` / `npm run judge`）走同一套邏輯，方便手動執行或除錯。
 
 ## 通知：macOS 系統通知
 
 判斷跑完後，若有**新的**、達門檻的候選，就發一則 macOS 通知；不用 Email／LINE 等外部服務。
 
-- **工具**：優先用 `terminal-notifier`（Homebrew），可設定點擊後開啟網頁（`-open http://localhost:<port>/tasks/<id>`）；
-  沒安裝時退回 `osascript -e 'display notification ...'`（點擊無法開網址）。
+- **工具**：優先用 `terminal-notifier`（Homebrew），點擊後開啟該任務網頁；
+  沒安裝或沒有通知權限時退回 `osascript`（點擊無法開網址）。
 - **一次判斷一則彙總**：「有 N 個新候選」，而不是每筆一則。
-- **同一候選只通知一次**：DB 記錄已通知狀態。
+- **同一候選只通知一次**：DB 記錄已通知狀態；通知失敗不影響判斷，下次判斷後再試。
 - **內容不放細節**：通知可能出現在鎖定畫面，只寫任務名稱和候選數，細節到網頁看。
-- 需要在「系統設定 → 通知」允許該工具發通知；launchd 以使用者身分（LaunchAgent）執行才能顯示。
+- 第一次使用需要在「系統設定 → 通知 → terminal-notifier」允許通知。
 
 ## 為什麼是 Next.js
 
-前後端都用 TypeScript、共用型別和 DB schema，對單人自架工具來說最省事。但**爬蟲和排程不放在 Next.js 裡**：
-Next.js 的 route handler 是「有請求才執行」，不適合定時工作。所以同一個 repo 分兩個入口：
+前後端都用 TypeScript、共用型別和 DB schema，對單人自架工具來說最省事。
+排程放在同一個 server process 裡（`src/instrumentation.ts` 的 `register()` 在 server 啟動時呼叫一次），
+不需要另外管理 worker 行程。
 
-| 部分 | 職責 | 什麼時候在跑 |
-|---|---|---|
-| `web`（Next.js App Router） | UI、表單、Server Actions、讀寫 DB | 使用者要看或建任務時才開 |
-| `worker`（純 Node 腳本） | 閘門、爬蟲、Claude 判斷 | launchd 定時叫起，做完就退出 |
-| `shared` | DB schema、型別、地點／時間工具函式 | — |
+| 部分 | 職責 |
+|---|---|
+| `src/app/` | UI、表單、Server Actions |
+| `src/worker/` | 閘門、爬蟲、判斷、通知、排程（`scheduler.ts`）、CLI |
+| `src/shared/` | DB schema、型別、任務操作、地點／時間工具函式 |
 
-初期用單一 package 加一支 `worker` 入口就夠，不需要 monorepo。
+## 排程：server 內建
 
-## 排程：launchd
+`register()` 必須在 server 開始接受請求前結束，所以排程在背景跑、不 await。
 
-用 macOS 的 `launchd`（`~/Library/LaunchAgents/*.plist`）定時執行 worker，不用常駐的 `node-cron`：
+| 工作 | 什麼時候跑 |
+|---|---|
+| 爬取 | 每次 tick（15 分鐘）都檢查；各來源依自己的最短間隔決定要不要真的抓（警政 20 小時、台鐵與 YouBike 6 小時）。新任務需要更早的資料時不受間隔限制 |
+| 判斷 | 每天 21:00 之後跑一次；有從沒判斷過的新任務時立刻跑 |
 
-- **睡眠補跑**：`StartCalendarInterval` 的排程時間若 Mac 在睡眠，醒來後會補跑一次；常駐行程內的 cron 會直接錯過。
-- **沒事就不佔資源**：worker 是短命腳本，沒有 active 任務就立刻退出。
-- **環境變數要自己給**：launchd 不會載入 shell 設定檔，plist 裡要寫 `node`、`claude` 的絕對路徑與 `PATH`。
-- **log**：`StandardOutPath` / `StandardErrorPath` 寫到 `data/logs/`。
-- 提供一支安裝腳本產生 plist（路徑依使用者環境帶入，不寫死在 repo）。
+- **建立任務後立刻 kick**：不等下一次 tick，背景馬上爬取並判斷，通常幾分鐘內就有結果。
+- **睡眠補跑**：Mac 睡眠時 timer 暫停，醒來後下一次 tick 會補上錯過的 21:00 判斷（依 `job_runs` 的最後執行時間判斷）。
+- **不重複執行**：lock 檔（`data/*.lock`）讓 server 排程與手動 CLI 不會同時跑。
+- `FMS_SCHEDULER=off` 可關閉內建排程。
+- `next build` 時不啟動。
 
-兩個排程：
+### 選用：開機自動啟動 server（launchd）
 
-| 排程 | 頻率（暫定） | 做什麼 |
-|---|---|---|
-| `crawl` | 每幾小時 | 閘門 → 爬 active 任務勾選的來源 |
-| `judge` | 每天一次 | 閘門 → 對新資料跑規則預篩與 Claude 判斷 → 通知 |
+`npm run launchd -- install` 會在 `~/Library/LaunchAgents/` 安裝一個 LaunchAgent，登入時啟動 `next start`、當掉自動重啟。
+launchd 不會載入 shell 設定檔，所以 plist 裡寫入 `node`、`claude` 的絕對路徑與 `PATH`，由安裝腳本依當下環境產生、不寫死在 repo。
 
 ## 閘門
 
-每次 worker 被叫起，第一件事是查有沒有 active 任務：
+每次爬取或判斷，第一件事是查有沒有 active 任務：
 
 ```
-active 任務數 == 0  →  直接退出（不爬、不叫 Claude）
+active 任務數 == 0  →  直接結束（不爬、不叫 Claude）
 active 任務數 > 0   →  只爬這些任務勾選的來源、只判斷這些任務
 ```
 
@@ -80,7 +85,7 @@ active 任務數 > 0   →  只爬這些任務勾選的來源、只判斷這些�
 | 項目 | 候選 | 備註 |
 |---|---|---|
 | DB | SQLite + Drizzle ORM | 單機足夠，備份就是一個檔案 |
-| 排程 | macOS `launchd` | 見上方 |
+| 排程 | server 內建（`instrumentation.ts` + setInterval） | 見上方 |
 | 爬蟲 | `fetch` + `cheerio`；需要 JS 渲染才用 Playwright | 優先找官方 API／開放資料 |
 | 地點 | 地圖選點（Leaflet + OpenStreetMap）、地址轉座標（geocoding） | 距離計算用 |
 | 判斷 | `claude -p`（headless），JSON 結構化輸出 | 見下方 |
@@ -115,7 +120,7 @@ src/
   worker/        閘門、爬蟲排程、判斷
   sources/       每個資料來源一支 adapter（police / youbike / tra）
   shared/        DB schema、型別、工具函式
-scripts/         launchd 安裝／移除腳本
+scripts/         launchd 安裝／移除腳本（選用：開機自動啟動 server）
 tests/
   fixtures/      存下來的來源頁面樣本（去識別化）
 data/            執行期資料：DB、照片、快取、log（gitignore）

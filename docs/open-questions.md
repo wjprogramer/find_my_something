@@ -2,10 +2,10 @@
 
 ## 已決定
 
-- 執行環境：macOS 本機，排程用 launchd（見 [architecture.md](architecture.md)）。
+- 執行環境：macOS 本機；排程內建在 Next.js server，server 開著才工作（見 [architecture.md](architecture.md)）。
 - 第一批資料來源：警政、YouBike、台鐵，三個都做。
 - 通知：macOS 系統通知（`terminal-notifier`，退回 `osascript`），不用外部服務。
-- 預設值（可在 `src/shared/config.ts` 調整）：任務 30 天到期；每天 21:00 判斷一次、只看新資料；
+- 預設值（可在 `src/shared/config.ts` 調整）：任務 30 天到期；每天 21:00 判斷一次（新任務立刻判斷）、只看新資料；
   最終分數 ≥ 0.7 發通知、< 0.3 不顯示；照片不送給 Claude。
 
 ## 部署與執行
