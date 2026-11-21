@@ -4,6 +4,8 @@ import { foundItems, sourceState } from '@/shared/db/schema';
 import { BlockedError, type FoundItem, type SourceAdapter, type SourceId } from '@/sources/types';
 import { activeTasks } from './gate';
 
+const DATE_ONLY_SLACK = 24 * 3600_000;
+
 export type SourceOutcome =
   | { sourceId: SourceId; result: 'ok'; fetched: number; kept: number }
   | { sourceId: SourceId; result: 'skipped-interval' }
@@ -27,7 +29,8 @@ export async function runCrawl({ db, adapters, now = new Date(), force = false, 
     return { skipped: 'no-active-tasks' };
   }
 
-  const since = new Date(Math.min(...active.map((t) => t.lostFrom.getTime())));
+  // 往前多留 1 天：台鐵、YouBike 只有日期（記成當天 00:00），遺失當天的拾得物不能被濾掉
+  const since = new Date(Math.min(...active.map((t) => t.lostFrom.getTime())) - DATE_ONLY_SLACK);
   const wanted = new Set(active.flatMap((t) => t.sourceIds));
   const outcomes: SourceOutcome[] = [];
 

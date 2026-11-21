@@ -87,6 +87,13 @@ describe('runCrawl 閘門', () => {
     expect(db.select().from(foundItems).all().map((r) => r.id)).toEqual(['police:new']);
   });
 
+  it('只有日期的拾得物（當天 00:00）在遺失當天晚上遺失時也會保留', async () => {
+    addTask(db, { sourceIds: ['tra'], lostFrom: new Date('2026-11-18T17:00:00+08:00') });
+    const tra = fakeAdapter('tra', () => [item('tra', 'same-day', new Date('2026-11-18T00:00:00+08:00'))]);
+    await runCrawl({ db, adapters: [tra], now: NOW });
+    expect(db.select().from(foundItems).all().map((r) => r.id)).toEqual(['tra:same-day']);
+  });
+
   it('未到最短間隔就跳過；--force 可忽略', async () => {
     addTask(db, { sourceIds: ['police'] });
     const police = fakeAdapter('police', () => [item('police', 'a', NOW)]);
