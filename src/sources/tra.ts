@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import { parseTaipeiDateTime } from '@/shared/taiwan';
 import { POLITE_DELAY_MS, politeFetchText, sleep } from './http';
-import { ParseError, type FetchContext, type FoundItem, type SourceAdapter } from './types';
+import { ParseError, SOURCE_INFO, type FetchContext, type FoundItem, type SourceAdapter } from './types';
 
 // 臺鐵官網遺失物公告。開放資料（data.gov.tw/dataset/15856）已停止更新，所以爬網頁。
 export const TRA_LIST_URL = 'https://www.railway.gov.tw/tra-tip-web/tip/tip00E/tipE11/goTE11';
@@ -74,9 +74,8 @@ export function createTraAdapter(deps: { fetchText?: typeof politeFetchText; del
   const delayMs = deps.delayMs ?? POLITE_DELAY_MS;
   return {
     id: 'tra',
-    name: '臺鐵遺失物公告',
+    ...SOURCE_INFO.tra,
     minIntervalMinutes: 6 * 60,
-    manualUrl: TRA_LIST_URL,
     async fetchItems(ctx) {
       const cutoff = traCutoff(ctx).getTime();
       const all: FoundItem[] = [];

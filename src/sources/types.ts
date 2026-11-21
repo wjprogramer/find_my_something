@@ -1,6 +1,14 @@
 import type { County } from '@/shared/taiwan';
 
-export type SourceId = 'police' | 'tra' | 'youbike';
+export const SOURCE_IDS = ['police', 'tra', 'youbike'] as const;
+export type SourceId = (typeof SOURCE_IDS)[number];
+
+/** 顯示名稱與手動查詢網址（網頁端用，不必載入 adapter） */
+export const SOURCE_INFO: Record<SourceId, { name: string; manualUrl: string }> = {
+  police: { name: '警察機關拾得物招領', manualUrl: 'https://data.gov.tw/dataset/7317' },
+  tra: { name: '臺鐵遺失物公告', manualUrl: 'https://www.railway.gov.tw/tra-tip-web/tip/tip00E/tipE11/goTE11' },
+  youbike: { name: 'YouBike 失物招領', manualUrl: 'https://www.youbike.com.tw/region/main/lostnfound/' },
+};
 
 export interface FoundItem {
   sourceId: SourceId;

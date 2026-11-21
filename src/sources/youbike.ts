@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import { parseAdminArea, parseTaipeiDateTime, type County } from '@/shared/taiwan';
 import { politeFetchText } from './http';
-import { BlockedError, ParseError, type FoundItem, type SourceAdapter } from './types';
+import { BlockedError, ParseError, SOURCE_INFO, type FoundItem, type SourceAdapter } from './types';
 
 // YouBike 官網失物招領。頁面的 __NEXT_DATA__ 內含所有縣市的資料，一次 GET 即可。
 export const YOUBIKE_URL = 'https://www.youbike.com.tw/region/main/lostnfound/';
@@ -71,9 +71,8 @@ export function parseYoubikeHtml(html: string): FoundItem[] {
 
 export const youbikeAdapter: SourceAdapter = {
   id: 'youbike',
-  name: 'YouBike 失物招領',
+  ...SOURCE_INFO.youbike,
   minIntervalMinutes: 6 * 60,
-  manualUrl: YOUBIKE_URL,
   async fetchItems() {
     return parseYoubikeHtml(await politeFetchText(YOUBIKE_URL));
   },

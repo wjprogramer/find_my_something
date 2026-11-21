@@ -1,7 +1,7 @@
 import { parse } from 'csv-parse/sync';
 import { parseAdminArea } from '@/shared/taiwan';
 import { politeFetchText } from './http';
-import { ParseError, type FoundItem, type SourceAdapter } from './types';
+import { ParseError, SOURCE_INFO, type FoundItem, type SourceAdapter } from './types';
 
 // 警政署「警察機關失物招領網路公告數位批次檔案」 https://data.gov.tw/dataset/7317
 export const POLICE_CSV_URL =
@@ -9,7 +9,7 @@ export const POLICE_CSV_URL =
 
 const REQUIRED = ['OP_AC_RCNO', 'OP_AC_UNIT_NM1', 'OP_AC_UNIT_NM3', 'OP_PU_DATE', 'OP_PU_PLACE', 'OP_AN_CONTENT'];
 
-const stripBom = (s: string) => s.replace(/^﻿/, '').trim();
+const stripBom = (s: string) => s.replace(/^\uFEFF/, '').trim();
 
 /** `'202611201530'`（含單引號）→ 台灣時間 Date */
 export function parsePoliceDate(raw: string): Date | undefined {
@@ -64,9 +64,8 @@ export function parsePoliceCsv(text: string, now: Date): FoundItem[] {
 
 export const policeAdapter: SourceAdapter = {
   id: 'police',
-  name: '警察機關拾得物招領',
+  ...SOURCE_INFO.police,
   minIntervalMinutes: 20 * 60, // 資料每日更新一次
-  manualUrl: 'https://data.gov.tw/dataset/7317',
   async fetchItems({ now }) {
     const text = await politeFetchText(POLICE_CSV_URL, 180_000);
     return parsePoliceCsv(text, now);
