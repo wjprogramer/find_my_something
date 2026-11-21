@@ -26,3 +26,10 @@ data/
 
 # OS
 .DS_Store
+
+# Next.js / TypeScript
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+*.pem
+npm-debug.log*
