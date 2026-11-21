@@ -1,4 +1,4 @@
-// Worker 入口：由 launchd 定時執行，做完就退出。
+// 手動執行背景工作（平常由 Next.js server 內建的排程自動執行，見 scheduler.ts）。
 //   npm run crawl              依各來源最短間隔爬取
 //   npm run crawl -- --force   忽略間隔立即爬取
 //   npm run judge              Claude 判斷新資料，再對高分候選發 macOS 通知
@@ -6,47 +6,29 @@
 import { runClaudeCli } from '@/judge/claude';
 import { DATA_DIR, openDb } from '@/shared/db/client';
 import { ADAPTERS } from '@/sources';
-import { runCrawl } from './crawl';
-import { runJudge } from './judge';
-import { acquireLock } from './lock';
-import { macNotifier, notifyNewCandidates } from './notify';
-
-const log = (m: string) => console.log(`[${new Date().toISOString()}] ${m}`);
-
-async function crawl(args: string[]) {
-  const report = await runCrawl({ db: openDb(), adapters: ADAPTERS, force: args.includes('--force'), log });
-  return !report.skipped && report.sources.some((s) => s.result === 'error' || s.result === 'blocked');
-}
-
-async function judge(args: string[]) {
-  const db = openDb();
-  const report = await runJudge({ db, runClaude: runClaudeCli, log });
-  if (report.skipped) return false;
-  if (!args.includes('--no-notify')) {
-    const sent = await notifyNewCandidates(db, macNotifier);
-    log(`發出 ${sent} 則通知`);
-  }
-  return report.tasks.some((t) => t.error);
-}
-
-const COMMANDS: Record<string, (args: string[]) => Promise<boolean>> = { crawl, judge };
+import { crawlJob, judgeJob, type JobDeps } from './jobs';
+import { macNotifier } from './notify';
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
-  const fn = COMMANDS[command];
-  if (!fn) {
-    console.error(`用法：cli.ts <${Object.keys(COMMANDS).join('|')}> [選項]`);
+  const deps: JobDeps = {
+    db: openDb(),
+    adapters: ADAPTERS,
+    runClaude: runClaudeCli,
+    notifier: args.includes('--no-notify') ? null : macNotifier,
+    lockDir: DATA_DIR,
+    log: (m) => console.log(`[${new Date().toISOString()}] ${m}`),
+  };
+
+  if (command === 'crawl') {
+    const r = await crawlJob(deps, { force: args.includes('--force') });
+    if (r !== 'locked' && !r.skipped && r.sources.some((s) => s.result === 'error' || s.result === 'blocked')) process.exitCode = 1;
+  } else if (command === 'judge') {
+    const r = await judgeJob(deps);
+    if (r !== 'locked' && !r.skipped && r.tasks.some((t) => t.error)) process.exitCode = 1;
+  } else {
+    console.error('用法：cli.ts <crawl|judge> [選項]');
     process.exit(2);
-  }
-  const release = acquireLock(DATA_DIR, command);
-  if (!release) {
-    log(`上一次 ${command} 還在執行，略過。`);
-    return;
-  }
-  try {
-    if (await fn(args)) process.exitCode = 1;
-  } finally {
-    release();
   }
 }
 

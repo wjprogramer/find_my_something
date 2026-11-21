@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { sourceState } from '@/shared/db/schema';
+import { jobRuns, sourceState } from '@/shared/db/schema';
 import { getDb } from '@/shared/db/singleton';
 import { fmtDate, fmtDateTime, STATUS_LABEL } from '@/shared/format';
 import { listTasks } from '@/shared/tasks';
@@ -84,9 +84,21 @@ async function TaskList() {
 
 async function SourceStatus() {
   await connection();
-  const states = new Map(getDb().select().from(sourceState).all().map((s) => [s.sourceId, s]));
+  const db = getDb();
+  const states = new Map(db.select().from(sourceState).all().map((s) => [s.sourceId, s]));
+  const jobs = new Map(db.select().from(jobRuns).all().map((j) => [j.name, j]));
+  const jobText = (name: 'crawl' | 'judge') => {
+    const j = jobs.get(name);
+    if (!j) return '尚未執行';
+    const status = { ok: '', skipped: '（沒有進行中任務，略過）', error: '（有錯誤）' }[j.lastStatus];
+    return `${fmtDateTime(j.lastRunAt)}${status}`;
+  };
   return (
     <section className="mt-10">
+      <h2 className="mb-3 text-sm font-semibold text-stone-500">背景工作</h2>
+      <p className="mb-6 text-sm text-stone-500">
+        網頁開著時自動執行：每 15 分鐘檢查一次，每天 21:00 判斷。上次爬取 {jobText('crawl')}；上次判斷 {jobText('judge')}。
+      </p>
       <h2 className="mb-3 text-sm font-semibold text-stone-500">資料來源狀態</h2>
       <ul className="grid gap-3 sm:grid-cols-3">
         {SOURCE_IDS.map((id) => {

@@ -113,3 +113,14 @@ export const candidates = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.taskId, t.itemId] })],
 );
+
+export type JobName = 'crawl' | 'judge';
+
+/** 背景工作最後一次執行紀錄（排程判斷「該不該跑」用） */
+export const jobRuns = sqliteTable('job_runs', {
+  name: text('name').$type<JobName>().primaryKey(),
+  lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }).notNull(),
+  lastStatus: text('last_status').$type<'ok' | 'error' | 'skipped'>().notNull(),
+  lastError: text('last_error'),
+  lastDurationMs: integer('last_duration_ms'),
+});

@@ -121,7 +121,11 @@ async function TaskDetail({ params }: { params: PageProps<'/tasks/[id]'>['params
         <h2 className="mb-3 font-semibold">可能的候選（{open.length}）</h2>
         {open.length === 0 ? (
           <p className="card text-sm text-stone-500">
-            {task.lastJudgedAt ? '目前沒有符合的候選。' : '還沒有判斷過。每天晚上會比對一次新資料。'}
+            {task.lastJudgedAt
+              ? '目前沒有符合的候選。之後每天 21:00 會比對新資料。'
+              : active
+                ? '正在背景爬取與比對，通常幾分鐘內完成，重新整理即可看到結果。'
+                : '這個任務沒有判斷過。'}
           </p>
         ) : (
           <ul className="space-y-3">

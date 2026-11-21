@@ -33,7 +33,10 @@ export async function runCrawl({ db, adapters, now = new Date(), force = false, 
 
   for (const adapter of adapters.filter((a) => wanted.has(a.id))) {
     const state = db.select().from(sourceState).where(eq(sourceState.sourceId, adapter.id)).get();
-    if (!force && state?.lastRunAt && now.getTime() - state.lastRunAt.getTime() < adapter.minIntervalMinutes * 60_000) {
+    // 有新任務需要更早的資料（since 早於已涵蓋範圍）時，不受最短間隔限制
+    const needsBackfill = !state?.coveredFrom || since.getTime() < state.coveredFrom.getTime();
+    const tooSoon = !!state?.lastRunAt && now.getTime() - state.lastRunAt.getTime() < adapter.minIntervalMinutes * 60_000;
+    if (!force && tooSoon && !(needsBackfill && state?.status === 'ok')) {
       log(`略過 ${adapter.name}：距上次爬取未滿 ${adapter.minIntervalMinutes} 分鐘`);
       outcomes.push({ sourceId: adapter.id, result: 'skipped-interval' });
       continue;

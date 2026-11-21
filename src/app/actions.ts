@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { getDb } from '@/shared/db/singleton';
 import { PhotoError, savePhotos, validatePhotos } from '@/shared/photos';
 import { addPhotos, clearVerdict, createTask, endTask, extendTask, setVerdict, taskInputSchema } from '@/shared/tasks';
+import { kickScheduler } from '@/worker/scheduler';
 
 export interface CreateTaskState {
   errors?: Record<string, string>;
@@ -41,6 +42,7 @@ export async function createTaskAction(_prev: CreateTaskState, form: FormData): 
   const db = getDb();
   const task = createTask(db, raw);
   addPhotos(db, task.id, await savePhotos(task.id, photos));
+  kickScheduler(); // 新任務馬上在背景爬取與判斷，不等下一次排程
   redirect(`/tasks/${task.id}`);
 }
 
