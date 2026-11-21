@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1 -p 3939",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1 -p 3939",
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "crawl": "tsx src/worker/cli.ts crawl",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "judge": "tsx src/worker/cli.ts judge",
+    "launchd": "tsx scripts/launchd.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -35,5 +37,6 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
-  }
+  },
+  "type": "module"
 }
