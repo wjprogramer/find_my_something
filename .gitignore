@@ -1,0 +1,28 @@
+# dependencies / build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# runtime data（任務、上傳照片、爬蟲快取、判斷結果都屬個人資料，永不進版控）
+data/
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Claude Code 本機設定
+.claude/settings.local.json
+
+# 第三方 skill：體積大（~39MB），以 skills-lock.json 鎖定版本，
+# 需要時用 `npx skills experimental_install` 還原
+.claude/skills/design-taste-frontend/
+.taste-skill/
+
+# OS
+.DS_Store
