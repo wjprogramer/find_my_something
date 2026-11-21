@@ -96,6 +96,14 @@ active 任務數 > 0   →  只爬這些任務勾選的來源、只判斷這些�
 4. **驗證輸出**：用 schema 驗證，格式錯就重試或略過，不讓不合格輸出進 DB。
 5. **寫回 DB**，網頁上依分數排序顯示；新的高分候選發 macOS 通知。
 
+實作細節：
+
+- 指令：`claude -p --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands --no-session-persistence --output-format json --json-schema <schema> --system-prompt <prompt>`，
+  在空的 `data/claude-sandbox/` 目錄執行，不會讀到任何 CLAUDE.md。不使用 `--bare`（會跳過 keychain，訂閱登入無法使用）。
+- 每批最多 120 筆；Claude 回傳不在該批裡的 id 一律忽略。
+- 只有全部批次成功才更新任務的 `lastJudgedAt`，失敗的話下次重判。
+- 最終分數 = Claude 分數 ×（0.5 + 0.5 × 規則分數）：規則只往下調，同樣的物品距離遠分數較低。
+
 分數的組成見 [matching.md](matching.md)。
 
 ## 資料夾規劃（草案）
