@@ -54,20 +54,40 @@
   - 前面有 Imperva（Incapsula）防護，目前一般 GET 可取得；若被擋，就標記「需手動查詢」，不嘗試繞過。
 - 欄位：`lost_id`（唯一，例：`YB20261121101047`）、`name`（物品）、`lost_place`（自由文字：站名或地址）、`lost_date`、`lost_class_name`、`area_code`（服務區代碼）、`service_center_name`、`status`、`created_at`、`updated_at`。
 - 注意事項：
-  - `area_code` 要對照縣市（例：`05` 新北、`07` 桃園），對照表待建立。
+  - `area_code` 對照縣市見 `src/sources/youbike.ts`。
   - `lost_place` 不一定是站名，地點解析只能做到縣市層級，細節交給 Claude 判斷。
 
 ## 地點與距離
 
-各來源的地點精度不同，第一版採**行政區層級**比對，不做精確 geocoding：
+對照表由 `npm run update-geo` 從開放資料產生（`src/shared/data/`）：
+
+- `tra-stations.json`：[臺鐵車站基本資料集](https://data.gov.tw/dataset/33425)，246 站，含地址與 GPS。
+- `districts.json`：從警政拾得物地址統計出的「縣市 → 鄉鎮市區」。
 
 | 來源 | 可得到的地點 |
 |---|---|
 | 警政 | 縣市＋鄉鎮市區（從 `OP_PU_PLACE` 解析） |
-| 台鐵 | 車站（座標可由車站清單取得）；車上拾獲只能用保管站推估 |
-| YouBike | 縣市（`area_code`）＋自由文字 |
+| 台鐵 | 車站（站碼 → 縣市、區、GPS）；車上拾獲則有車次 |
+| YouBike | 縣市（`area_code` 或地址）＋自由文字 |
 
-規則預篩用「同縣市／相鄰縣市／同區」這種粗粒度距離，細緻的「這個地址是不是就在遺失地點旁邊」交給 Claude 讀文字判斷。
+任務的地點與描述是自由文字，會辨識：
+
+- 行政區：「中和」「板橋區」「臺南市東區」（全台重複的區名要帶縣市；後面接「路／街」的不算，例如「中和路」）
+- 臺鐵車站：有鐵路語境（臺鐵、火車、車次…）或寫成「X站／X火車站」時
+- 車次：「141 車次」「自強號 123 次」
+- 路線：依出現順序連接各站；拾得站到路線的直線距離 ≤ 5km 視為沿線
+
+地點分數見 `src/judge/prefilter.ts`：同一班車（日期相符）、同一站、同區為 1；沿線站 0.9；同縣市 0.7；未知 0.5；對不上 0.2。
+細緻的判斷（例如地址是否就在遺失地點旁邊）交給 Claude 讀文字。
+
+## 評估過但未採用的來源
+
+| 來源 | 狀況 |
+|---|---|
+| 新北捷運（環狀線、輕軌、三鶯線） | 官網有[遺失物查詢](https://www.ntmetro.com.tw/missing/)（HTML 表格、可依線別篩選），但 robots.txt 不允許爬取 `/missing/`，也沒有開放資料 |
+| 臺北捷運 | [遺失物查詢](https://web.metro.taipei/losequery2019/metrostation)是前端 App，資料走內部 API（需 XSRF token），沒有公開 API 文件 |
+| 桃園捷運 | 找不到線上遺失物查詢 |
+| 公車、計程車 | 各業者分散，多為電話協尋 |
 
 ## Adapter 介面
 

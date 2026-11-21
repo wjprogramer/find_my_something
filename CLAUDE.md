@@ -10,7 +10,7 @@
 執行環境為 macOS 本機。排程內建在 Next.js server（`src/instrumentation.ts` → `src/worker/scheduler.ts`），server 開著才工作；launchd 只用來選擇性地讓 server 開機自動啟動。
 
 - 已完成：三個資料來源 adapter、閘門、server 內建排程、任務管理網頁、Claude 判斷、macOS 通知、launchd（server 自動啟動）。
-- 待辦：台鐵車站 → 縣市對照（目前台鐵拾得物沒有縣市）。
+- 地點辨識：`src/shared/geo.ts`（區名、臺鐵站名、車次、路線），對照表 `npm run update-geo` 產生。
 
 ## 指令
 
@@ -25,6 +25,7 @@ npm run crawl -- --force   # 忽略各來源最短間隔
 npm run judge          # Claude 判斷 + 通知（--no-notify 不發通知）
 npm run launchd -- install | uninstall | status   # 選用：登入時自動啟動 server
 npm run db:generate    # 改 schema 後產生 migration（drizzle/）
+npm run update-geo     # 重新產生臺鐵車站與行政區對照表（src/shared/data/）
 ```
 
 `FMS_DATA_DIR` 可指定資料目錄（預設 `./data`），測試或試跑時指到暫存目錄，避免動到正式資料。
