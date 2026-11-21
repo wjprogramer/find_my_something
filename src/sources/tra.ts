@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
-import { parseTaipeiDateTime } from '@/shared/taiwan';
+import { parseTraPlace } from '@/shared/geo';
+import { parseTaipeiDateTime, type County } from '@/shared/taiwan';
 import { POLITE_DELAY_MS, politeFetchText, sleep } from './http';
 import { ParseError, SOURCE_INFO, type FetchContext, type FoundItem, type SourceAdapter } from './types';
 
@@ -38,6 +39,7 @@ export function parseTraPage(html: string): TraPage {
     if (!code) return;
     // 「車站 : 7190 - 宜蘭」→ 宜蘭；「車上 車次 : 119」→ 沒有車站
     const station = /車站\s*:\s*\d+\s*-\s*(.+)$/.exec(place)?.[1];
+    const st = parseTraPlace(place).station;
     items.push({
       sourceId: 'tra',
       externalId: code,
@@ -45,6 +47,8 @@ export function parseTraPage(html: string): TraPage {
       category,
       foundAt: parseTaipeiDateTime(date),
       placeText: place,
+      city: st?.city as County | undefined,
+      district: st?.district,
       custodian: keeper ? `臺鐵${keeper}站` : undefined,
       custodianPhone: phone || undefined,
       url: TRA_LIST_URL,

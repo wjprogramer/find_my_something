@@ -12,7 +12,8 @@
     "crawl": "tsx src/worker/cli.ts crawl",
     "db:generate": "drizzle-kit generate",
     "judge": "tsx src/worker/cli.ts judge",
-    "launchd": "tsx scripts/launchd.ts"
+    "launchd": "tsx scripts/launchd.ts",
+    "update-geo": "tsx scripts/update-geo.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

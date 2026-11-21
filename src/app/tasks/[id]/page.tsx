@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { endTaskAction, extendTaskAction, undoVerdictAction, verdictAction } from '@/app/actions';
 import { getDb } from '@/shared/db/singleton';
+import { isEmptyGeo, parseTaskGeo } from '@/shared/geo';
 import { fmtDate, fmtDateTime, fmtFoundAt, STATUS_LABEL } from '@/shared/format';
 import { getTaskDetail } from '@/shared/tasks';
 import { SOURCE_INFO } from '@/sources/types';
@@ -89,6 +90,10 @@ async function TaskDetail({ params }: { params: PageProps<'/tasks/[id]'>['params
         )}
         <div className="text-stone-500">地點</div>
         <div>{task.places.length ? task.places.map((p) => p.text).join('、') : '未指定'}</div>
+        <div className="text-stone-500">系統辨識</div>
+        <div>
+          <GeoSummary task={task} />
+        </div>
         <div className="text-stone-500">監看來源</div>
         <div>{task.sourceIds.map((s) => SOURCE_INFO[s].name).join('、')}</div>
         {photos.length > 0 && (
@@ -155,6 +160,26 @@ async function TaskDetail({ params }: { params: PageProps<'/tasks/[id]'>['params
           </ul>
         </details>
       )}
+    </div>
+  );
+}
+
+function GeoSummary({ task }: { task: Detail['task'] }) {
+  const geo = parseTaskGeo(task);
+  if (isEmptyGeo(geo)) {
+    return <span className="text-amber-700 dark:text-amber-400">沒有辨識到地點，比對時不會考慮距離。可以寫縣市區、車站或車次。</span>;
+  }
+  const chip = (text: string, key: string) => (
+    <span key={key} className="mr-1 mb-1 inline-block rounded-md bg-accent-soft px-2 py-0.5 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+      {text}
+    </span>
+  );
+  return (
+    <div>
+      {geo.areas.filter((a) => a.district || !geo.areas.some((b) => b.city === a.city && b.district)).map((a) => chip(`${a.city}${a.district ?? ''}`, `a${a.city}${a.district}`))}
+      {geo.stations.map((s) => chip(`臺鐵${s.name}站`, `s${s.code}`))}
+      {geo.trainNos.map((n) => chip(`車次 ${n}`, `t${n}`))}
+      {geo.stations.length >= 2 && <div className="mt-1 text-xs text-stone-500">路線：{geo.stations.map((s) => s.name).join(' → ')}（沿線車站的拾得物分數較高）</div>}
     </div>
   );
 }

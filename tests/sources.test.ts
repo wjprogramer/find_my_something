@@ -87,6 +87,9 @@ describe('tra', () => {
     });
     expect((page.items[0].raw as { station?: string }).station).toBe('範例');
     expect((page.items[1].raw as { station?: string }).station).toBeUndefined();
+    // 真實站碼可對照出縣市
+    const real = parseTraPage(traHtml([traRow('2026-11-21', '車站 : 1070 - 鶯歌', '袋子', '1070-026-00001')]));
+    expect(real.items[0]).toMatchObject({ city: '新北市', district: '鶯歌區' });
   });
 
   it('欄位改變時丟 ParseError', () => {

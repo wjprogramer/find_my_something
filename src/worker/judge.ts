@@ -1,5 +1,7 @@
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lte } from 'drizzle-orm';
+import type { TaskGeo } from '@/shared/geo';
 import { finalScore, ruleScore } from '@/judge/prefilter';
+import { parseTaskGeo } from '@/shared/geo';
 import { buildPrompt } from '@/judge/prompt';
 import type { RunClaude } from '@/judge/claude';
 import { SCORE } from '@/shared/config';
@@ -23,6 +25,27 @@ export interface TaskJudgeReport {
 }
 
 export type JudgeReport = { skipped: 'no-active-tasks' } | { skipped?: undefined; tasks: TaskJudgeReport[] };
+
+/** 規則改進或任務修改後，用已存的 Claude 分數重算規則分數與最終分數（不呼叫 Claude） */
+function rescoreExisting(db: Db, task: typeof tasks.$inferSelect, geo: TaskGeo) {
+  const rows = db
+    .select({ c: candidates, item: foundItems })
+    .from(candidates)
+    .innerJoin(foundItems, eq(candidates.itemId, foundItems.id))
+    .where(and(eq(candidates.taskId, task.id), isNotNull(candidates.llmScore)))
+    .all();
+  db.transaction((tx) => {
+    for (const { c, item } of rows) {
+      const rule = ruleScore(task, item, geo).score;
+      const fin = finalScore(c.llmScore!, rule);
+      if (rule === c.ruleScore && fin === c.finalScore) continue;
+      tx.update(candidates)
+        .set({ ruleScore: rule, finalScore: fin, level: levelOf(fin) })
+        .where(and(eq(candidates.taskId, c.taskId), eq(candidates.itemId, c.itemId)))
+        .run();
+    }
+  });
+}
 
 export async function runJudge({
   db,
@@ -53,8 +76,10 @@ export async function runJudge({
       .all()
       .filter((i) => task.sourceIds.includes(i.sourceId));
 
+    const geo = parseTaskGeo(task);
+    rescoreExisting(db, task, geo);
     const scored = items
-      .map((item) => ({ item, rule: ruleScore(task, item) }))
+      .map((item) => ({ item, rule: ruleScore(task, item, geo) }))
       .filter((x) => x.rule.pass);
     const report: TaskJudgeReport = { taskId: task.id, considered: items.length, sent: scored.length, batches: 0, stored: 0 };
 

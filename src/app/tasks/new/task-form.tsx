@@ -53,7 +53,7 @@ export function TaskForm() {
         </Field>
       </div>
 
-      <Field label="可能的遺失地點" error={e.places} hint="一行一個。用「縣市＋區」開頭比對最準，例：臺北市大安區忠孝東路、板橋車站">
+      <Field label="可能的遺失地點" error={e.places} hint="一行一個。可以寫縣市區、臺鐵車站、車次、經過的路線，例：中和、搭台鐵 141 車次從板橋到中壢。描述裡寫的路線也會被辨識。">
         <textarea name="places" rows={3} defaultValue={str('places')} className="field" />
       </Field>
 
