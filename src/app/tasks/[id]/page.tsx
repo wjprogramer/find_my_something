@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { endTaskAction, extendTaskAction, undoVerdictAction, verdictAction } from '@/app/actions';
 import { getDb } from '@/shared/db/singleton';
 import { isEmptyGeo, parseTaskGeo } from '@/shared/geo';
+import { manualSourcesFor } from '@/shared/manual-sources';
 import { fmtDate, fmtDateTime, fmtFoundAt, STATUS_LABEL } from '@/shared/format';
 import { getTaskDetail } from '@/shared/tasks';
 import { SOURCE_INFO } from '@/sources/types';
@@ -111,6 +112,8 @@ async function TaskDetail({ params }: { params: PageProps<'/tasks/[id]'>['params
         )}
       </section>
 
+      <ManualSources task={task} />
+
       {yes.length > 0 && (
         <section>
           <h2 className="mb-3 font-semibold">就是這個</h2>
@@ -161,6 +164,37 @@ async function TaskDetail({ params }: { params: PageProps<'/tasks/[id]'>['params
         </details>
       )}
     </div>
+  );
+}
+
+function ManualSources({ task }: { task: Detail['task'] }) {
+  const list = manualSourcesFor(task);
+  if (list.length === 0) return null;
+  return (
+    <section className="card border-amber-300 bg-amber-50/50 text-sm dark:border-amber-900 dark:bg-amber-950/20">
+      <h2 className="font-semibold">也請手動查詢</h2>
+      <p className="mt-1 text-stone-500">任務內容提到這些業者，但它們的資料無法自動比對。</p>
+      <ul className="mt-3 space-y-2">
+        {list.map(({ source, links }) => (
+          <li key={source.id}>
+            <span className="font-medium">{source.name}</span>
+            <span className="ml-2 text-xs text-stone-500">（{source.reason}）</span>
+            <div className="mt-1 flex flex-wrap gap-3">
+              {links.map((l) => (
+                <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-accent underline">
+                  {l.label}
+                </a>
+              ))}
+              {source.phone && (
+                <a href={`tel:${source.phone}`} className="text-accent">
+                  客服 {source.phone}
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
