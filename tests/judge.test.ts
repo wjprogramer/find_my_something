@@ -186,4 +186,19 @@ describe('notifyNewCandidates', () => {
     expect(sent[0].url).toMatch(new RegExp(`/tasks/${t.id}$`));
     expect(await notifyNewCandidates(db, notifier, NOW)).toBe(0);
   });
+
+  it('通知失敗不丟錯，下次再試', async () => {
+    const db = openDb(':memory:');
+    const t = createTask(db, { title: 'x', lostFrom: '2026-11-20T08:00', sourceIds: ['police'] }, NOW);
+    db.insert(foundItems).values(itemOf({ id: 'police:a', externalId: 'a' })).run();
+    db.insert(candidates).values({ taskId: t.id, itemId: 'police:a', finalScore: 0.9 }).run();
+    const log = vi.fn();
+    const failing = async () => {
+      throw new Error('Notifications are not allowed');
+    };
+    expect(await notifyNewCandidates(db, failing, NOW, log)).toBe(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('通知失敗'));
+    expect(db.select().from(candidates).get()!.notifiedAt).toBeNull();
+    expect(await notifyNewCandidates(db, async () => {}, NOW)).toBe(1);
+  });
 });

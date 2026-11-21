@@ -23,8 +23,12 @@ const TERMINAL_NOTIFIER = ['/opt/homebrew/bin/terminal-notifier', '/usr/local/bi
 export const macNotifier: Notifier = async ({ title, message, url }) => {
   const tn = TERMINAL_NOTIFIER.find((p) => fs.existsSync(p));
   if (tn) {
-    await run(tn, ['-title', title, '-message', message, '-open', url, '-group', 'find-my-something']);
-    return;
+    try {
+      await run(tn, ['-title', title, '-message', message, '-open', url, '-group', 'find-my-something']);
+      return;
+    } catch {
+      // 常見原因：系統設定尚未允許 terminal-notifier 發通知 → 改用 osascript
+    }
   }
   await run('osascript', [
     '-e', 'on run argv',
@@ -36,7 +40,12 @@ export const macNotifier: Notifier = async ({ title, message, url }) => {
 };
 
 /** 每個任務一則彙總通知；同一候選只通知一次。回傳發出的通知數。 */
-export async function notifyNewCandidates(db: Db, notifier: Notifier, now = new Date()): Promise<number> {
+export async function notifyNewCandidates(
+  db: Db,
+  notifier: Notifier,
+  now = new Date(),
+  log: (msg: string) => void = () => {},
+): Promise<number> {
   const rows = db
     .select({ taskId: candidates.taskId, itemId: candidates.itemId, title: tasks.title })
     .from(candidates)
@@ -60,11 +69,17 @@ export async function notifyNewCandidates(db: Db, notifier: Notifier, now = new 
 
   let sent = 0;
   for (const [taskId, g] of byTask) {
-    await notifier({
-      title: '找東西：有新的可能候選',
-      message: `「${g.title}」有 ${g.itemIds.length} 個新候選`,
-      url: `${WEB_URL}/tasks/${taskId}`,
-    });
+    try {
+      await notifier({
+        title: '找東西：有新的可能候選',
+        message: `「${g.title}」有 ${g.itemIds.length} 個新候選`,
+        url: `${WEB_URL}/tasks/${taskId}`,
+      });
+    } catch (e) {
+      // 通知失敗不影響判斷結果；notifiedAt 保持空的，下次判斷後再試
+      log(`通知失敗（任務 #${taskId}）：${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
+      continue;
+    }
     db.update(candidates)
       .set({ notifiedAt: now })
       .where(and(eq(candidates.taskId, taskId), gte(candidates.finalScore, SCORE.notify), isNull(candidates.notifiedAt)))
